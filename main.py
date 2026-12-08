@@ -3,10 +3,13 @@ import hmac
 import logging
 from flask import Flask, request
 import telebot
-# تنظیم گزارش خطا
-logging.basicConfig(level=logging.INFO)
+# تنظیم گزارش‌ها
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s %(levelname)s %(message)s"
+)
 logger = logging.getLogger(__name__)
-# دریافت تنظیمات
+# دریافت تنظیمات Render
 TOKEN = os.environ.get("BOT_TOKEN")
 WEBHOOK_SECRET = os.environ.get("WEBHOOK_SECRET")
 if not TOKEN or not WEBHOOK_SECRET:
@@ -14,7 +17,7 @@ if not TOKEN or not WEBHOOK_SECRET:
 # ساخت ربات
 bot = telebot.TeleBot(TOKEN)
 app = Flask(__name__)
-# صفحه اصلی سرور
+# صفحه اصلی
 @app.route("/")
 def home():
     return "ViraNet Bot is running!"
@@ -25,18 +28,20 @@ def webhook():
         "X-Telegram-Bot-Api-Secret-Token", ""
     )
     if not hmac.compare_digest(received_secret, WEBHOOK_SECRET):
-        logger.warning("Invalid webhook secret")
+        logger.warning("WEBHOOK SECRET IS INVALID")
         return "Unauthorized", 403
     if not request.is_json:
+        logger.warning("INVALID CONTENT TYPE")
         return "Invalid content type", 400
     try:
-        update = telebot.types.Update.de_json(
-            request.get_data().decode("utf-8")
-        )
+        update_data = request.get_json()
+        logger.info("TELEGRAM UPDATE RECEIVED: %s", update_data)
+        update = telebot.types.Update.de_json(update_data)
         bot.process_new_updates([update])
+        logger.info("TELEGRAM UPDATE PROCESSED")
         return "OK", 200
     except Exception:
-        logger.exception("Webhook processing error")
+        logger.exception("WEBHOOK PROCESSING ERROR")
         return "Internal Server Error", 500
 # اتصال وب‌هوک
 @app.route("/setup-webhook/<setup_key>")
@@ -52,12 +57,13 @@ def setup_webhook(setup_key):
             secret_token=WEBHOOK_SECRET
         )
         if result:
+            logger.info("WEBHOOK CONNECTED SUCCESSFULLY")
             return "ViraNet webhook connected successfully!"
         return "Webhook connection failed", 500
     except Exception:
-        logger.exception("Webhook setup error")
+        logger.exception("WEBHOOK SETUP ERROR")
         return "Webhook setup error", 500
-# ساخت منوی اصلی
+# منوی اصلی
 def main_menu():
     markup = telebot.types.ReplyKeyboardMarkup(
         resize_keyboard=True,
@@ -87,16 +93,16 @@ def start(message):
             "برای استفاده از خدمات، یکی از گزینه‌های زیر را انتخاب کنید:",
             reply_markup=main_menu()
         )
-        logger.info("Start command received")
+        logger.info("WELCOME MESSAGE SENT")
     except Exception:
-        logger.exception("Start command error")
+        logger.exception("START MESSAGE ERROR")
 # خرید اشتراک
 @bot.message_handler(func=lambda m: m.text == "🛒 خرید اشتراک")
 def buy(message):
     bot.send_message(
         message.chat.id,
         "🛒 بخش خرید اشتراک ViraNet\n\n"
-        "برای خرید سرویس VPN، لطفاً با پشتیبانی ارتباط بگیرید."
+        "برای خرید سرویس VPN، با پشتیبانی ارتباط بگیرید."
     )
 # تعرفه‌ها
 @bot.message_handler(func=lambda m: m.text == "💰 تعرفه‌ها")
@@ -138,7 +144,7 @@ def invite(message):
         "👥 دعوت دوستان\n\n"
         "سیستم دعوت دوستان به‌زودی فعال می‌شود."
     )
-# جوایز من
+# جوایز
 @bot.message_handler(func=lambda m: m.text == "🏆 جوایز من")
 def rewards(message):
     bot.send_message(
@@ -152,7 +158,7 @@ def support(message):
     bot.send_message(
         message.chat.id,
         "🎧 پشتیبانی ViraNet\n\n"
-        "برای دریافت راهنمایی، با مدیریت فروشگاه تماس بگیرید."
+        "برای دریافت راهنمایی با مدیریت فروشگاه تماس بگیرید."
     )
 # تماس با مدیریت
 @bot.message_handler(func=lambda m: m.text == "📞 تماس با مدیریت")
@@ -160,7 +166,7 @@ def contact(message):
     bot.send_message(
         message.chat.id,
         "📞 برای ارتباط با مدیریت ViraNet، "
-        "از طریق همین ربات پیام خود را ارسال کنید."
+        "پیام خود را همین‌جا ارسال کنید."
     )
 # پیام‌های ناشناخته
 @bot.message_handler(func=lambda m: True)
