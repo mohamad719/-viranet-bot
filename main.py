@@ -79,6 +79,7 @@ def main_menu():
 # دستور شروع
 @bot.message_handler(commands=["start"])
 def start(message):
+    logger.info("START HANDLER EXECUTED")
     try:
         bot.send_message(
             message.chat.id,
