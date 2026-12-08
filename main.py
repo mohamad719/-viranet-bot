@@ -1,19 +1,29 @@
 import os
+from flask import Flask, request
 import telebot
 
-TOKEN = os.getenv("BOT_TOKEN")
+TOKEN = os.environ.get("BOT_TOKEN")
+WEBHOOK_SECRET = os.environ.get("WEBHOOK_SECRET")
+
 bot = telebot.TeleBot(TOKEN)
+app = Flask(__name__)
 
-@bot.message_handler(commands=['start'])
+@app.route("/")
+def home():
+    return "ViraNet Bot is running!"
+
+@app.route("/webhook/" + WEBHOOK_SECRET, methods=["POST"])
+def webhook():
+    if request.headers.get("content-type") == "application/json":
+        json_string = request.get_data().decode("utf-8")
+        update = telebot.types.Update.de_json(json_string)
+        bot.process_new_updates([update])
+        return "OK", 200
+    return "Invalid content type", 403
+
+@bot.message_handler(commands=["start"])
 def start(message):
-    text = (
-        "🌐 به فروشگاه ViraNet خوش آمدید!\n\n"
-        "برای استفاده از خدمات، یکی از گزینه‌ها را انتخاب کنید:"
-    )
-
-    markup = telebot.types.ReplyKeyboardMarkup(
-        resize_keyboard=True
-    )
+    markup = telebot.types.ReplyKeyboardMarkup(resize_keyboard=True)
 
     buttons = [
         "🛒 خرید اشتراک",
@@ -32,15 +42,10 @@ def start(message):
 
     bot.send_message(
         message.chat.id,
-        text,
+        "🌐 به فروشگاه ViraNet خوش آمدید!",
         reply_markup=markup
     )
 
 @bot.message_handler(func=lambda message: True)
 def menu(message):
-    bot.reply_to(
-        message,
-        "این بخش به‌زودی فعال می‌شود. ❤️"
-    )
-
-bot.infinity_polling()
+    bot.reply_to(message, "این بخش به‌زودی فعال می‌شود ❤️")
